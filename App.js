@@ -1,20 +1,28 @@
-import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect } from 'react';
+import { AuthProvider, useAuth } from './src/context/AuthContext';
+import { UserProvider, useUser } from './src/context/UserContext';
+import AppNavigator from './src/navigation/AppNavigator';
+
+// Inner component that loads profile once user is authenticated
+const AppInner = () => {
+  const { user } = useAuth();
+  const { loadProfile } = useUser();
+
+  useEffect(() => {
+    if (user?.uid) {
+      loadProfile(user.uid);
+    }
+  }, [user?.uid]);
+
+  return <AppNavigator />;
+};
 
 export default function App() {
   return (
-    <View style={styles.container}>
-      <Text>Open up App.js to start working on your app!</Text>
-      <StatusBar style="auto" />
-    </View>
+    <AuthProvider>
+      <UserProvider>
+        <AppInner />
+      </UserProvider>
+    </AuthProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
