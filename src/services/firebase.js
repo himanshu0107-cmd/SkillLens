@@ -44,6 +44,15 @@ export const onAuthChange = (callback) => onAuthStateChanged(auth, callback);
 
 // ─── USER PROFILE ────────────────────────────────────────
 export const saveUserProfile = async (uid, profileData) => {
+  // 🟡 FIX: Validate inputs before making Firestore calls
+  if (!uid) {
+    console.error('saveUserProfile: uid is required');
+    return { success: false, error: 'User ID is missing. Please sign in again.' };
+  }
+  if (!profileData || typeof profileData !== 'object') {
+    console.error('saveUserProfile: profileData must be a non-null object');
+    return { success: false, error: 'Invalid profile data.' };
+  }
   try {
     await setDoc(doc(db, 'users', uid), profileData, { merge: true });
     return { success: true };
@@ -54,6 +63,11 @@ export const saveUserProfile = async (uid, profileData) => {
 };
 
 export const getUserProfile = async (uid) => {
+  // 🟡 FIX: Validate uid
+  if (!uid) {
+    console.error('getUserProfile: uid is required');
+    return { success: false, error: 'User ID is missing.', data: null };
+  }
   try {
     const docRef = doc(db, 'users', uid);
     const docSnap = await getDoc(docRef);
@@ -63,11 +77,20 @@ export const getUserProfile = async (uid) => {
     return { success: false, data: null };
   } catch (error) {
     console.error('getUserProfile error:', error);
-    return { success: false, error };
+    return { success: false, error, data: null };
   }
 };
 
 export const updateUserProfile = async (uid, updates) => {
+  // 🟡 FIX: Validate inputs
+  if (!uid) {
+    console.error('updateUserProfile: uid is required');
+    return { success: false, error: 'User ID is missing. Please sign in again.' };
+  }
+  if (!updates || typeof updates !== 'object' || Object.keys(updates).length === 0) {
+    console.error('updateUserProfile: updates must be a non-empty object');
+    return { success: false, error: 'No updates provided.' };
+  }
   try {
     await updateDoc(doc(db, 'users', uid), updates);
     return { success: true };
@@ -79,6 +102,15 @@ export const updateUserProfile = async (uid, updates) => {
 
 // ─── PROGRESS (LEARNING PATH WEEKS) ─────────────────────
 export const saveWeekProgress = async (uid, weekId, completed) => {
+  // 🟡 FIX: Validate uid and weekId
+  if (!uid) {
+    console.error('saveWeekProgress: uid is required');
+    return { success: false, error: 'User ID is missing.' };
+  }
+  if (weekId === undefined || weekId === null) {
+    console.error('saveWeekProgress: weekId is required');
+    return { success: false, error: 'Week ID is missing.' };
+  }
   try {
     await setDoc(
       doc(db, 'progress', uid, 'weeks', String(weekId)),
@@ -93,6 +125,11 @@ export const saveWeekProgress = async (uid, weekId, completed) => {
 };
 
 export const getUserProgress = async (uid) => {
+  // 🟡 FIX: Validate uid
+  if (!uid) {
+    console.error('getUserProgress: uid is required');
+    return { success: false, error: 'User ID is missing.', data: {} };
+  }
   try {
     const weeksRef = collection(db, 'progress', uid, 'weeks');
     const q = query(weeksRef, orderBy('__name__'));

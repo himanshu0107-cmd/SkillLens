@@ -25,11 +25,15 @@ const ProfileScreen = ({ navigation }) => {
   const { profile, clearProfile } = useUser();
   const [weeksCompleted, setWeeksCompleted] = useState(0);
 
+  // 🟠 FIX: Narrow dependency to user?.uid — avoids spurious re-runs when user
+  // object reference changes without the uid actually changing.
   useEffect(() => {
     if (user?.uid) loadProgress();
-  }, [user]);
+  }, [user?.uid]);
 
   const loadProgress = async () => {
+    // 🟠 FIX: Defensive uid guard inside the function body
+    if (!user?.uid) return;
     const result = await getUserProgress(user.uid);
     if (result.success) {
       const done = Object.values(result.data).filter((w) => w.completed).length;

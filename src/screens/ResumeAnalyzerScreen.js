@@ -50,11 +50,32 @@ const ResumeAnalyzerScreen = ({ navigation }) => {
       return Alert.alert('Analysis Failed', response.error);
     }
 
-    setResult(response.data);
+    // 🟠 FIX: Validate the response has the expected fields before storing
+    const data = response.data;
+    if (
+      !data ||
+      typeof data.score !== 'number' ||
+      !Array.isArray(data.strengths) ||
+      !Array.isArray(data.improvements)
+    ) {
+      return Alert.alert(
+        'Unexpected Response',
+        'The AI returned an incomplete analysis. Please try again.'
+      );
+    }
 
-    // Save score to Firestore
-    if (response.data.score && user) {
-      await updateProfile(user.uid, { resumeScore: response.data.score });
+    setResult(data);
+
+    // 🟠 FIX: Guard updateProfile errors instead of silently swallowing them
+    if (data.score && user?.uid) {
+      try {
+        const updateResult = await updateProfile(user.uid, { resumeScore: data.score });
+        if (!updateResult.success) {
+          console.warn('ResumeAnalyzer: could not persist score:', updateResult.error);
+        }
+      } catch (err) {
+        console.warn('ResumeAnalyzer: updateProfile threw:', err);
+      }
     }
 
     Animated.spring(resultAnim, { toValue: 1, friction: 6, useNativeDriver: true }).start();
@@ -67,7 +88,7 @@ const ResumeAnalyzerScreen = ({ navigation }) => {
   };
 
   if (loading) {
-    return <LoadingSpinner message="Analyzing your resume with AI...&#10;This may take 10–15 seconds." />;
+    return <LoadingSpinner message={`Analyzing your resume with AI...\nThis may take 10\u201315 seconds.`} />;
   }
 
   return (
@@ -105,7 +126,7 @@ const ResumeAnalyzerScreen = ({ navigation }) => {
                 style={styles.textArea}
                 multiline
                 numberOfLines={16}
-                placeholder="Paste your full resume text here...&#10;&#10;Include: Contact info, Education, Skills, Projects, Experience, etc."
+                placeholder={`Paste your full resume text here...\n\nInclude: Contact info, Education, Skills, Projects, Experience, etc.`}
                 placeholderTextColor={COLORS.textMuted}
                 value={resumeText}
                 onChangeText={setResumeText}

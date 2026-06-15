@@ -21,17 +21,30 @@ const LearningPathScreen = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
 
+  // 🟠 FIX: Watch both goal AND skills — if skills change without goal changing,
+  // the roadmap must still re-fetch. Use .join(',') for a stable primitive dep.
+  const skillsKey = (profile?.skills || []).join(',');
+
   useEffect(() => {
-    if (profile?.skills && profile?.goal) {
+    if (profile?.skills?.length && profile?.goal) {
       fetchAll();
     }
-  }, [profile?.goal]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.goal, skillsKey]);
 
-  const fetchAll = async () => {
+  // 🟠 FIX: Wrap fetchAll in try/catch — Promise.all can still reject even if
+  // individual functions handle errors internally.
+  const fetchAll = useCallback(async () => {
     setLoading(true);
-    await Promise.all([fetchRoadmap(), loadProgress()]);
-    setLoading(false);
-  };
+    try {
+      await Promise.all([fetchRoadmap(), loadProgress()]);
+    } catch (err) {
+      console.error('LearningPathScreen fetchAll error:', err);
+      setError('Something went wrong loading your roadmap. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  }, [profile, user?.uid]);
 
   const fetchRoadmap = async () => {
     if (!profile?.skills?.length || !profile?.goal) return;
@@ -50,11 +63,12 @@ const LearningPathScreen = () => {
     if (result.success) setProgress(result.data);
   };
 
+  // 🟡 FIX: Include fetchAll in deps so callback always has the latest closure
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await fetchAll();
     setRefreshing(false);
-  }, [profile]);
+  }, [fetchAll]);
 
   const handleToggleWeek = async (weekNum, completed) => {
     if (!user?.uid) return;
@@ -137,10 +151,17 @@ const LearningPathScreen = () => {
         )}
 
         {/* Error */}
+        {/* 🟢 FIX: Added retry button so users aren't stuck on error state */}
         {error && (
           <View style={styles.errorCard}>
             <Ionicons name="alert-circle-outline" size={20} color={COLORS.error} />
-            <Text style={styles.errorText}>{error}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.errorText}>{error}</Text>
+              <TouchableOpacity style={styles.retryBtn} onPress={fetchRoadmap}>
+                <Ionicons name="refresh-outline" size={14} color={COLORS.error} />
+                <Text style={styles.retryBtnText}>Try Again</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         )}
 
@@ -228,7 +249,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF1F0', borderRadius: 12, padding: 14,
     borderWidth: 1, borderColor: '#FFCDD2', marginBottom: 14,
   },
-  errorText: { fontSize: 14, color: COLORS.error, flex: 1, lineHeight: 20 },
+  errorText: { fontSize: 14, color: COLORS.error, lineHeight: 20, marginBottom: 8 },
+  retryBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start',
+    backgroundColor: '#FFCDD2', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8,
+  },
+  retryBtnText: { fontSize: 12, fontWeight: '700', color: COLORS.error },
   timeline: { paddingLeft: 4 },
   emptyState: { alignItems: 'center', paddingTop: 48, paddingHorizontal: 32 },
   emptyTitle: { fontSize: 20, fontWeight: '700', color: COLORS.textPrimary, marginTop: 16, marginBottom: 8 },

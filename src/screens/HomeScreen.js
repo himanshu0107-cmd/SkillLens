@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import { useUser } from '../context/UserContext';
 import { getDailyTip } from '../services/gemini';
 import ScoreCard from '../components/ScoreCard';
+// 🔴 FIX: Track tip error state separately from tip data
 
 const TIP_CATEGORY_COLORS = {
   Networking: '#FF6B6B',
@@ -23,34 +24,48 @@ const HomeScreen = ({ navigation }) => {
   const { user } = useAuth();
   const { profile } = useUser();
   const [tip, setTip] = useState(null);
+  const [tipError, setTipError] = useState(false); // 🔴 FIX: track fetch failures
   const [tipLoading, setTipLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
 
+  // 🔴 FIX: Wrap in useCallback with [profile] so the reference is stable and
+  // the effect dep array can include it without triggering infinite loops.
+  const fetchTip = useCallback(async () => {
+    if (!profile?.goal) return; // 🔴 FIX: guard against null profile
+    setTipLoading(true);
+    setTipError(false);
+    const result = await getDailyTip(profile.goal, profile.skills || []);
+    if (result.success && result.data) {
+      setTip(result.data);
+    } else {
+      setTip(null); // 🟢 FIX: don't show misleading hardcoded fallback tip
+      setTipError(true);
+    }
+    setTipLoading(false);
+  }, [profile]);
+
+  // 🔴 FIX: Include fetchTip in dep array so tips re-load when profile changes
   useEffect(() => {
     Animated.parallel([
       Animated.timing(fadeAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
       Animated.timing(slideAnim, { toValue: 0, duration: 500, useNativeDriver: true }),
     ]).start();
     fetchTip();
-  }, []);
+  }, [fetchTip]);
 
-  const fetchTip = async () => {
-    if (!profile?.goal) return;
-    setTipLoading(true);
-    const result = await getDailyTip(profile.goal, profile.skills || []);
-    if (result.success) setTip(result.data);
-    else setTip(result.data); // fallback tip
-    setTipLoading(false);
-  };
-
+  // 🔴 FIX: Guard against null profile before calling fetchTip
   const onRefresh = useCallback(async () => {
+    if (!profile) {
+      setRefreshing(false);
+      return;
+    }
     setRefreshing(true);
     await fetchTip();
     setRefreshing(false);
-  }, [profile]);
+  }, [profile, fetchTip]);
 
   const firstName = profile?.name?.split(' ')[0] || 'there';
   const score = profile?.resumeScore || 0;
@@ -186,9 +201,22 @@ const HomeScreen = ({ navigation }) => {
                 <Ionicons name="refresh" size={18} color={COLORS.textMuted} />
               </TouchableOpacity>
             </View>
-            <Text style={styles.tipText}>
-              {tipLoading ? 'Generating your tip...' : tip?.tip || 'Pull down to refresh for a new tip!'}
-            </Text>
+            {/* 🟢 FIX: Show real error + retry instead of hardcoded misleading fallback */}
+            {tipLoading ? (
+              <Text style={styles.tipText}>Generating your tip...</Text>
+            ) : tipError ? (
+              <View>
+                <Text style={styles.tipText}>Could not load today{'\u2019'}s tip.</Text>
+                <TouchableOpacity style={styles.retryBtn} onPress={fetchTip}>
+                  <Ionicons name="refresh-outline" size={14} color={COLORS.primary} />
+                  <Text style={styles.retryBtnText}>Retry</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <Text style={styles.tipText}>
+                {tip?.tip || 'Pull down to refresh for a new tip!'}
+              </Text>
+            )}
           </View>
 
           {/* Quick Actions */}
@@ -281,6 +309,12 @@ const styles = StyleSheet.create({
   tipTitle: { fontSize: 14, fontWeight: '700', color: COLORS.textPrimary },
   tipCategory: { fontSize: 11, fontWeight: '600', marginTop: 2 },
   tipText: { fontSize: 14, color: COLORS.textSecondary, lineHeight: 20 },
+  retryBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 8,
+    alignSelf: 'flex-start', backgroundColor: COLORS.surfaceVariant,
+    paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8,
+  },
+  retryBtnText: { fontSize: 12, fontWeight: '700', color: COLORS.primary },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary, marginBottom: 12, marginTop: 4 },
   quickActionsRow: { flexDirection: 'row', justifyContent: 'space-between' },
   quickAction: { alignItems: 'center', flex: 1 },

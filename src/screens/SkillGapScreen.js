@@ -63,9 +63,14 @@ const SkillGapScreen = () => {
   const [error, setError] = useState(null);
   const [lastFetched, setLastFetched] = useState(null);
 
+  // 🟠 FIX: Also depend on skills — if the user updates skills without changing
+  // goal, the gap analysis must still refresh. Use a stable primitive key.
+  const skillsKey = (profile?.skills || []).join(',');
+
   useEffect(() => {
-    if (profile?.skills && profile?.goal) fetchGaps();
-  }, [profile?.goal]);
+    if (profile?.skills?.length && profile?.goal) fetchGaps();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.goal, skillsKey]);
 
   const fetchGaps = async () => {
     if (!profile?.skills?.length || !profile?.goal) return;
@@ -127,10 +132,17 @@ const SkillGapScreen = () => {
         </View>
 
         {/* Error */}
+        {/* 🟢 FIX: Added retry button so users aren't stuck on error state */}
         {error && (
           <View style={styles.errorCard}>
             <Ionicons name="alert-circle-outline" size={20} color={COLORS.error} />
-            <Text style={styles.errorText}>{error}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.errorText}>{error}</Text>
+              <TouchableOpacity style={styles.retryBtn} onPress={fetchGaps}>
+                <Ionicons name="refresh-outline" size={14} color={COLORS.error} />
+                <Text style={styles.retryBtnText}>Try Again</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         )}
 
@@ -205,7 +217,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF1F0', borderRadius: 12, padding: 14,
     borderWidth: 1, borderColor: '#FFCDD2', marginBottom: 14,
   },
-  errorText: { fontSize: 14, color: COLORS.error, flex: 1, lineHeight: 20 },
+  errorText: { fontSize: 14, color: COLORS.error, lineHeight: 20, marginBottom: 8 },
+  retryBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start',
+    backgroundColor: '#FFCDD2', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8,
+  },
+  retryBtnText: { fontSize: 12, fontWeight: '700', color: COLORS.error },
   sectionHeaderRow: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10,
   },

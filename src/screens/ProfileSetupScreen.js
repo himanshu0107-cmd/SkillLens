@@ -70,6 +70,14 @@ const ProfileSetupScreen = ({ navigation }) => {
   const handleSave = async () => {
     if (selectedSkills.length < 2)
       return Alert.alert('Add Skills', 'Please select at least 2 skills.');
+    // 🟢 FIX: Guard missing UID — user could theoretically be null if auth state
+    // is lost between screens (e.g. token expiry during setup flow).
+    if (!user?.uid) {
+      return Alert.alert(
+        'Session Expired',
+        'Your session has expired. Please sign in again.',
+      );
+    }
     const profileData = {
       name: name.trim(),
       college: college.trim(),
